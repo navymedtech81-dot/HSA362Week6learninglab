@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bivariate Analysis Lab — Odds Ratio & Relative Risk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#16233A; --navy-2:#1F324D;
+    --teal:#2F6E6E; --teal-dark:#204E4E; --teal-light:#E4EFEF;
+    --amber:#B9752B; --amber-light:#FBEEDD;
+    --red:#A63D40; --red-light:#F7E6E3;
+    --green:#3D7A5C; --green-light:#E4F0E9;
+    --paper:#F3F1EA; --paper-2:#EAE7DC;
+    --ink:#20263A; --slate:#5B6472; --line:#D8D3C4;
+    --shadow: 0 10px 30px rgba(22,35,58,0.15);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--navy);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(47,110,110,0.25), transparent 45%),
+      radial-gradient(circle at 100% 100%, rgba(185,117,43,0.10), transparent 40%);
+    font-family:'Inter',sans-serif; color:var(--ink);
+    min-height:100vh; padding:28px 16px 60px;
+  }
+  .wrap{max-width:960px;margin:0 auto;}
+  header.top{color:#EDEFE9;padding:6px 6px 26px;}
+  header.top .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#9FB8C7;margin:0 0 10px;}
+  header.top h1{font-family:'Lora',serif;font-weight:700;font-size:clamp(26px,4vw,38px);margin:0 0 8px;line-height:1.15;}
+  header.top p{margin:0;max-width:660px;color:#C7CEDB;font-size:15px;line-height:1.55;}
+
+  .tabs{display:flex;gap:10px;margin:26px 0 0;position:relative;z-index:2;}
+  .tab{flex:1;background:var(--navy-2);border:1px solid rgba(255,255,255,0.08);border-bottom:none;border-radius:12px 12px 0 0;padding:16px 18px;cursor:pointer;color:#B7C1D1;transition:transform .15s ease, background .15s ease, color .15s ease;position:relative;}
+  .tab:hover{color:#EDEFE9;}
+  .tab.active{background:var(--paper);color:var(--ink);transform:translateY(2px);}
+  .tab .tab-code{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.75;}
+  .tab .tab-title{font-family:'Lora',serif;font-weight:600;font-size:17px;margin-top:3px;}
+  .tab .tab-status{position:absolute;top:14px;right:14px;width:9px;height:9px;border-radius:50%;background:#5B6472;}
+  .tab.done .tab-status{background:var(--green);}
+  .tab.active .tab-code{color:var(--teal-dark);opacity:1;}
+
+  .panel{background:var(--paper);border-radius:0 0 16px 16px;box-shadow:var(--shadow);padding:34px clamp(18px,4vw,44px) 40px;position:relative;z-index:1;}
+  .case-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:22px;flex-wrap:wrap;}
+  .case-head h2{font-family:'Lora',serif;font-size:22px;margin:0 0 4px;}
+  .case-head .reg{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--teal-dark);}
+  .progress{display:flex;gap:6px;align-items:center;}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--paper-2);border:1px solid var(--line);}
+  .dot.filled{background:var(--teal);border-color:var(--teal);}
+  .dot.current{background:var(--amber);border-color:var(--amber);}
+
+  .step-label{font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--slate);margin-bottom:10px;}
+  .narrative{font-size:15.5px;line-height:1.65;color:var(--ink);margin-bottom:22px;}
+
+  table.twoxtwo{border-collapse:collapse;width:100%;margin-bottom:22px;font-size:14px;background:#FCFBF7;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+  table.twoxtwo th, table.twoxtwo td{border:1px solid var(--line);padding:10px 14px;text-align:center;}
+  table.twoxtwo th{background:var(--navy-2);color:#EDEFE9;font-weight:600;font-family:'Inter',sans-serif;font-size:12.5px;}
+  table.twoxtwo td.rowlabel{text-align:left;font-weight:600;background:var(--paper-2);}
+  table.twoxtwo td.cell{font-family:'IBM Plex Mono',monospace;font-size:15px;}
+  table.twoxtwo td.total{font-weight:600;background:var(--paper-2);font-family:'IBM Plex Mono',monospace;}
+
+  .formula-box{background:var(--teal-light);border:1px solid var(--teal);border-radius:8px;padding:14px 16px;font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--teal-dark);margin-bottom:20px;}
+
+  .calc-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .calc-row label{font-size:13.5px;color:var(--slate);}
+  .calc-row input[type=number]{
+    width:100px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
+    font-family:'IBM Plex Mono',monospace;font-size:14px;background:#FCFBF7;color:var(--ink);
+  }
+  .calc-row input[type=number]:disabled{color:var(--slate);background:var(--paper-2);}
+
+  .feedback{border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.55;margin:6px 0 18px;border:1px solid transparent;}
+  .feedback.good{background:var(--green-light);border-color:var(--green);color:#264A38;}
+  .feedback.bad{background:var(--red-light);border-color:var(--red);color:#5E2224;}
+  .feedback.info{background:var(--amber-light);border-color:var(--amber);color:#5A3B14;}
+
+  .steps-reveal{background:#FCFBF7;border:1px dashed var(--line);border-radius:8px;padding:14px 16px;font-family:'IBM Plex Mono',monospace;font-size:13.5px;line-height:1.8;margin-bottom:18px;color:var(--ink);}
+
+  .question{font-family:'Lora',serif;font-weight:600;font-size:17px;margin:0 0 16px;line-height:1.4;}
+  .options{display:flex;flex-direction:column;gap:10px;margin-bottom:16px;}
+  .opt{text-align:left;background:#FCFBF7;border:1px solid var(--line);border-radius:8px;padding:13px 16px;font-size:14.5px;line-height:1.5;cursor:pointer;transition:border-color .12s ease, background .12s ease, transform .08s ease;color:var(--ink);font-family:'Inter',sans-serif;}
+  .opt:hover:not(.locked){border-color:var(--teal);transform:translateX(2px);}
+  .opt.selected-wrong{background:var(--red-light);border-color:var(--red);}
+  .opt.selected-correct{background:var(--green-light);border-color:var(--green);}
+  .opt.locked{cursor:default;}
+  .opt .opt-letter{font-family:'IBM Plex Mono',monospace;font-weight:600;margin-right:8px;color:var(--teal-dark);}
+
+  .checkbox-opt{display:flex;gap:12px;align-items:flex-start;background:#FCFBF7;border:1px solid var(--line);border-radius:8px;padding:13px 16px;cursor:pointer;font-size:14.5px;line-height:1.5;}
+  .checkbox-opt input{margin-top:3px;}
+  .checkbox-opt.fb-correct{background:var(--green-light);border-color:var(--green);}
+  .checkbox-opt.fb-missed{background:var(--amber-light);border-color:var(--amber);}
+  .checkbox-opt.fb-wrong{background:var(--red-light);border-color:var(--red);}
+
+  .btn-row{display:flex;justify-content:flex-end;gap:10px;margin-top:6px;}
+  button.primary{background:var(--teal);color:#fff;border:none;padding:11px 22px;border-radius:8px;font-family:'Inter',sans-serif;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s ease;}
+  button.primary:hover{background:var(--teal-dark);}
+  button.primary:disabled{background:#B9C0C7;cursor:not-allowed;}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--slate);padding:11px 18px;border-radius:8px;font-family:'Inter',sans-serif;font-weight:600;font-size:14px;cursor:pointer;}
+  button.ghost:hover{border-color:var(--teal);color:var(--teal-dark);}
+
+  .stamp{display:inline-block;border:3px solid var(--teal-dark);color:var(--teal-dark);font-family:'IBM Plex Mono',monospace;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:8px 16px;border-radius:6px;transform:rotate(-3deg);font-size:13px;margin-bottom:16px;opacity:.9;}
+  .summary-box{background:#FCFBF7;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin:16px 0;}
+  .summary-box h4{font-family:'Lora',serif;margin:0 0 10px;color:var(--navy-2);font-size:15.5px;}
+  .summary-box ul{margin:0;padding-left:18px;font-size:14px;line-height:1.6;}
+
+  .synth{margin-top:26px;background:var(--navy-2);color:#EDEFE9;border-radius:14px;padding:28px clamp(18px,4vw,36px);box-shadow:var(--shadow);}
+  .synth h3{font-family:'Lora',serif;font-size:20px;margin:0 0 14px;}
+  .synth-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media (max-width:640px){.synth-grid{grid-template-columns:1fr;}}
+  .synth-col{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:16px 18px;}
+  .synth-col h5{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9FB8C7;margin:0 0 10px;}
+  .synth-col ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.65;color:#DCE1EA;}
+  .synth-note{font-size:13.5px;color:#C7CEDB;line-height:1.6;margin-top:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <p class="eyebrow">Healthcare Administration · Week 6 Lab</p>
+    <h1>Bivariate Analysis Lab</h1>
+    <p>Two studies land on the administrator's desk this week — the numbers are already calculated. Your job isn't to re-do the math, it's to read what the finding actually means, handle the pushback it gets from staff, and decide what a healthcare administrator does next.</p>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="panel" id="panel"></div>
+
+  <div class="synth" id="synth" style="display:none;">
+    <h3>Both studies reviewed — odds ratio vs. relative risk</h3>
+    <div class="synth-grid">
+      <div class="synth-col">
+        <h5>Odds ratio (case-control studies)</h5>
+        <ul>
+          <li>You start with the outcome (cases and controls) and look backward at exposure — you don't know the true rate of the outcome in the population</li>
+          <li>Formula: (a/c) ÷ (b/d), comparing the odds of exposure in cases vs. controls</li>
+          <li>OR = 1 means no association; above 1 means the exposure is linked to higher odds of the outcome; below 1 means lower odds</li>
+        </ul>
+      </div>
+      <div class="synth-col">
+        <h5>Relative risk (cohort studies)</h5>
+        <ul>
+          <li>You start with exposure groups and follow them forward to see who develops the outcome — you do know the actual rate in each group</li>
+          <li>Formula: [a/(a+b)] ÷ [c/(c+d)], comparing the risk of the outcome between exposed and unexposed groups</li>
+          <li>RR = 1 means no difference in risk; above 1 means higher risk with exposure; below 1 means lower risk</li>
+        </ul>
+      </div>
+    </div>
+    <p class="synth-note">For your assignment: a strong number alone isn't a finding. A complete interpretation names the direction (higher or lower), the size (how many times more or less likely), the real-world context of the exposure and outcome, and a caution that association from a single study doesn't prove causation.</p>
+  </div>
+
+</div>
+
+<script>
+/* ---------------- Case Data ---------------- */
+
+const CASES = {
+  a: {
+    code: "STUDY 1",
+    title: "Odds Ratio",
+    reg: "Case-control design",
+    table: { a:180, b:60, c:70, d:190,
+      rowLabels:["Non-standard IV dressing protocol","Standard IV dressing protocol"],
+      colLabels:["Bloodstream infection (cases)","No infection (controls)"] },
+    steps: [
+      { type:"brief",
+        label:"The Study",
+        narrative:`As the administrator over infection control, you're handed a case-control study your quality team just ran. They compared 250 patients who developed a central-line bloodstream infection (cases) against 250 patients who didn't (controls), and looked backward to see who had been cared for using a non-standard IV dressing protocol at some point during their stay.`,
+        tableNote:"The 2×2 table below is what your team handed you."
+      },
+      { type:"calc",
+        label:"Do the Math",
+        prompt:"Using the odds ratio formula (a/c) ÷ (b/d), calculate the odds ratio for this table. Enter your answer rounded to two decimal places.",
+        formula:"Odds Ratio = (a ÷ c) ÷ (b ÷ d)",
+        compute: (a,b,c,d)=> (a/c)/(b/d),
+        steps: (a,b,c,d)=>{
+          const acVal=(a/c).toFixed(2), bdVal=(b/d).toFixed(2), orVal=((a/c)/(b/d)).toFixed(2);
+          return `a ÷ c = ${a} ÷ ${c} = ${acVal}\nb ÷ d = ${b} ÷ ${d} = ${bdVal}\nOdds ratio = ${acVal} ÷ ${bdVal} = ${orVal}`;
+        }
+      },
+      { type:"mcq",
+        label:"Read the Number",
+        question:"An odds ratio of about 8.1 means what, in plain terms?",
+        options:[
+          {text:"Patients with the non-standard dressing protocol had about 8 times higher odds of infection than those with the standard protocol", correct:true,
+            feedback:"Right — an odds ratio above 1 means the exposure (non-standard protocol) is associated with higher odds of the outcome (infection). 8.1 is a large effect size, not a borderline one."},
+          {text:"About 8% of patients got an infection", correct:false,
+            feedback:"An odds ratio isn't a percentage of anyone getting anything — it's a comparison of odds between two groups. Don't read it as a rate."},
+          {text:"The protocol caused 8 out of every 10 infections", correct:false,
+            feedback:"An odds ratio from one case-control study shows an association, not proof of cause, and it isn't a share of total infections either."},
+          {text:"There's no meaningful link between the protocol and infection", correct:false,
+            feedback:"An odds ratio of 1 would mean no link. 8.1 is a strong signal in the other direction — this is anything but 'no meaningful link.'"}
+        ]
+      },
+      { type:"mcq",
+        label:"Getting Pushback",
+        question:"You bring this finding to the unit's charge nurse. She pushes back: \"That doesn't prove the dressing protocol caused the infections.\" What's the strongest response?",
+        options:[
+          {text:"She has a fair point — a case-control study shows an association, not proof of cause, so it's worth checking what else might differ between the two groups before acting", correct:true,
+            feedback:"Right. Case-control studies look backward and can be affected by other factors — line duration, patient acuity, unit staffing at the time. An odds ratio this large is still a strong reason to dig further, but 'strong association' and 'proven cause' aren't the same claim."},
+          {text:"She's wrong — an odds ratio this high is essentially proof of causation", correct:false,
+            feedback:"An odds ratio, however large, comes from an observational study. It's strong evidence worth acting on, but calling it proof overstates what this study design can show."},
+          {text:"Tell her the statistics settle the question and there's nothing more to discuss", correct:false,
+            feedback:"Shutting down a legitimate clinical question isn't good administration, and it misrepresents what one case-control study can and can't establish."},
+          {text:"Agree with her completely and drop the concern", correct:false,
+            feedback:"Dropping it entirely ignores a large, real signal. The right move is somewhere between 'proven fact' and 'ignore it' — investigate further."}
+        ]
+      },
+      { type:"multiselect",
+        label:"Administrator's Move",
+        question:"Given the finding and the pushback, which of these are reasonable next steps? (More than one is correct.)",
+        options:[
+          {text:"Ask infection control to review whether the non-standard protocol is still in use anywhere and why", correct:true,
+            feedback:"Yes — trace a strong finding back to current practice before deciding how big a response it needs."},
+          {text:"Check whether the two groups of patients differed in other ways — line duration, acuity, or which unit they were on", correct:true,
+            feedback:"Yes — this directly answers the charge nurse's concern instead of dismissing it, and it's good epidemiological practice."},
+          {text:"Mandate an immediate hospital-wide practice change based on this one study alone", correct:false,
+            feedback:"Reasonable to act on, but a single study calling for an instant, permanent, system-wide mandate skips the step of confirming the finding holds up."},
+          {text:"Set a short timeline to re-run the comparison after the protocol issue is addressed, to see if the gap closes", correct:true,
+            feedback:"Yes — following up after a change is how you find out whether the fix actually worked."}
+        ]
+      },
+      { type:"multiselect",
+        label:"Keeping an Eye on It",
+        question:"Which ongoing monitoring would you put in place around this issue? (More than one is correct.)",
+        options:[
+          {text:"Track central-line infection rates monthly, broken out by unit and dressing protocol in use", correct:true,
+            feedback:"Yes — ongoing tracking is how you'd catch this kind of gap sooner next time, instead of waiting for a formal study."},
+          {text:"Audit a sample of charts regularly to confirm staff are actually following the standard protocol, not just that it's written down", correct:true,
+            feedback:"Yes — a policy on paper doesn't guarantee it's happening at the bedside."},
+          {text:"Only look at infection data again if another cluster is reported", correct:false,
+            feedback:"That's reactive, not monitoring — it's exactly the pattern that let this go unnoticed long enough to need a formal study."},
+          {text:"Share trend data with the unit regularly so staff can see whether the numbers are improving", correct:true,
+            feedback:"Yes — visibility for the people doing the work helps sustain a change, not just announce it once."}
+        ]
+      },
+      { type:"close",
+        label:"Study Closed",
+        stampText:"Study Reviewed",
+        summary:[
+          "Odds ratio = (a÷c) ÷ (b÷d) = (180÷70) ÷ (60÷190) ≈ 8.14.",
+          "An odds ratio well above 1 signals a strong association between the exposure and the outcome — here, the non-standard dressing protocol and infection.",
+          "A single case-control study is a strong reason to investigate further, not a final verdict — that's the administrator's judgment call."
+        ]
+      }
+    ]
+  },
+
+  b: {
+    code: "STUDY 2",
+    title: "Relative Risk",
+    reg: "Cohort design",
+    table: { a:90, b:210, c:30, d:270,
+      rowLabels:["Assigned to overnight shift","Assigned to day shift"],
+      colLabels:["Medication error (cases)","No medication error"] },
+    steps: [
+      { type:"brief",
+        label:"The Study",
+        narrative:`You're now reviewing a staffing and patient-safety cohort study. Your team followed 300 nurses assigned to overnight shifts and 300 nurses assigned to day shifts over six months, and tracked how many in each group were involved in a reported medication error.`,
+        tableNote:"The 2×2 table below is what your team handed you."
+      },
+      { type:"calc",
+        label:"Do the Math",
+        prompt:"Using the relative risk formula [a÷(a+b)] ÷ [c÷(c+d)], calculate the relative risk for this table. Enter your answer rounded to two decimal places.",
+        formula:"Relative Risk = [a ÷ (a+b)] ÷ [c ÷ (c+d)]",
+        compute: (a,b,c,d)=> (a/(a+b))/(c/(c+d)),
+        steps: (a,b,c,d)=>{
+          const riskExp=(a/(a+b)).toFixed(3), riskUnexp=(c/(c+d)).toFixed(3), rrVal=((a/(a+b))/(c/(c+d))).toFixed(2);
+          return `Risk in exposed group = ${a} ÷ (${a}+${b}) = ${riskExp}\nRisk in unexposed group = ${c} ÷ (${c}+${d}) = ${riskUnexp}\nRelative risk = ${riskExp} ÷ ${riskUnexp} = ${rrVal}`;
+        }
+      },
+      { type:"mcq",
+        label:"Read the Number",
+        question:"A relative risk of 3.0 means what, in plain terms?",
+        options:[
+          {text:"Nurses on overnight shifts were 3 times as likely to be involved in a medication error as nurses on day shifts", correct:true,
+            feedback:"Right — relative risk directly compares the risk (actual rate) of the outcome between the two groups. A relative risk of 3.0 means triple the risk in the exposed group."},
+          {text:"3% of overnight nurses made an error", correct:false,
+            feedback:"That's not what the number shows — the actual error rate for overnight nurses here is 30%, not 3%. Relative risk is a ratio between two groups, not a rate on its own."},
+          {text:"Overnight shifts and day shifts have about the same risk of error", correct:false,
+            feedback:"A relative risk of 1.0 would mean equal risk. 3.0 is three times the risk — a substantial difference, not a similar one."},
+          {text:"Working overnight directly causes medication errors", correct:false,
+            feedback:"A cohort study showing elevated risk is stronger evidence toward causation than a single case-control study, but it still doesn't rule out other explanations like staffing ratios or fatigue from other factors. Say 'associated with,' not 'causes.'"}
+        ]
+      },
+      { type:"mcq",
+        label:"Getting Pushback",
+        question:"The night-shift nurses' union representative hears about this finding and says: \"You're going to blame us for something outside our control.\" What's the fairest, most accurate response?",
+        options:[
+          {text:"The finding points to a difference in risk between shifts, not a difference in the nurses themselves — the next step is figuring out what about the overnight environment drives that, like staffing ratios or fatigue", correct:true,
+            feedback:"Right. A relative risk compares outcomes between groups exposed to different conditions — it doesn't say the people are worse, it says the conditions differ. Treating it as a staffing and workflow question, not a blame question, is both fairer and more useful."},
+          {text:"Tell her the data proves overnight nurses are less careful", correct:false,
+            feedback:"This isn't what the relative risk shows, and framing it as a personal failing instead of a systems issue will also make it much harder to get honest cooperation on fixing it."},
+          {text:"Agree that the finding is meaningless since staff feel unfairly targeted", correct:false,
+            feedback:"A tripled risk in a 600-person cohort is a real finding. Dismissing it because it's uncomfortable ignores a patient safety signal."},
+          {text:"Point out that relative risk from a cohort study is strong evidence of direct causation, so the policy question is already settled", correct:false,
+            feedback:"Cohort studies give a more direct risk estimate than case-control studies, but this one is still observational — other overnight-specific factors like staffing ratios could be driving the result, not the shift time itself."}
+        ]
+      },
+      { type:"multiselect",
+        label:"Administrator's Move",
+        question:"Given the finding and the pushback, which of these are reasonable next steps? (More than one is correct.)",
+        options:[
+          {text:"Compare staffing ratios and typical patient loads on overnight vs. day shifts", correct:true,
+            feedback:"Yes — this tests the union rep's implicit point and the real hypothesis at the same time: is it the hour, or what's different about staffing at that hour?"},
+          {text:"Bring the finding and possible explanations to a nurse staffing or patient safety committee, including frontline staff", correct:true,
+            feedback:"Yes — a finding like this affects the people doing the work, and their input on what's actually happening overnight is valuable data too."},
+          {text:"Immediately eliminate all overnight shifts hospital-wide", correct:false,
+            feedback:"Overnight coverage is still clinically necessary. The finding calls for reducing risk on those shifts, not removing them."},
+          {text:"Use this single study to justify individual discipline against nurses with reported errors", correct:false,
+            feedback:"This misuses a systems-level finding to make an individual-level judgment, and it punishes people for a risk pattern the data suggests is structural, not personal."}
+        ]
+      },
+      { type:"multiselect",
+        label:"Keeping an Eye on It",
+        question:"Which ongoing monitoring would you put in place around this issue? (More than one is correct.)",
+        options:[
+          {text:"Track medication error rates by shift on a regular schedule, not just as a one-time study", correct:true,
+            feedback:"Yes — a single cohort study is a snapshot. Ongoing tracking tells you if a fix is actually working over time."},
+          {text:"Monitor nurse-to-patient staffing ratios overnight alongside the error data", correct:true,
+            feedback:"Yes — if staffing is the real driver, tracking it alongside error rates will show whether they move together."},
+          {text:"Survey overnight staff periodically about fatigue and workload", correct:true,
+            feedback:"Yes — fatigue is a plausible mechanism behind the finding, and it's not something a chart audit alone would catch."},
+          {text:"Stop tracking once the committee has discussed the finding once", correct:false,
+            feedback:"A one-time discussion doesn't tell you whether anything actually changed on the floor. Monitoring needs to continue past the meeting."}
+        ]
+      },
+      { type:"close",
+        label:"Study Closed",
+        stampText:"Study Reviewed",
+        summary:[
+          "Relative risk = [a÷(a+b)] ÷ [c÷(c+d)] = (90÷300) ÷ (30÷300) = 0.30 ÷ 0.10 = 3.00.",
+          "A relative risk of 3.0 means the exposed group (overnight shift) has triple the risk of the outcome compared to the unexposed group (day shift).",
+          "Cohort studies measure actual risk directly, which is why relative risk — not odds ratio — is the right tool here."
+        ]
+      }
+    ]
+  }
+};
+
+/* ---------------- State ---------------- */
+const state = { a: { step:0, answers:{} }, b: { step:0, answers:{} }, activeCase: "a" };
+
+function isCaseDone(id){ return state[id].step >= CASES[id].steps.length - 1 && state[id].answers.closed === true; }
+
+function renderTabs(){
+  const tabsEl = document.getElementById('tabs');
+  tabsEl.innerHTML = '';
+  ['a','b'].forEach(id=>{
+    const c = CASES[id];
+    const div = document.createElement('div');
+    div.className = 'tab' + (state.activeCase===id ? ' active' : '') + (isCaseDone(id) ? ' done':'');
+    div.innerHTML = `<div class="tab-code">${c.code}</div><div class="tab-title">${c.title}</div><div class="tab-status"></div>`;
+    div.onclick = ()=>{ state.activeCase = id; renderAll(); };
+    tabsEl.appendChild(div);
+  });
+}
+
+function renderTableHTML(c){
+  const t = c.table;
+  return `<table class="twoxtwo">
+    <tr><th></th><th>${t.colLabels[0]}</th><th>${t.colLabels[1]}</th><th>Total</th></tr>
+    <tr><td class="rowlabel">${t.rowLabels[0]}</td><td class="cell">${t.a} (a)</td><td class="cell">${t.b} (b)</td><td class="total">${t.a+t.b}</td></tr>
+    <tr><td class="rowlabel">${t.rowLabels[1]}</td><td class="cell">${t.c} (c)</td><td class="cell">${t.d} (d)</td><td class="total">${t.c+t.d}</td></tr>
+    <tr><td class="rowlabel">Total</td><td class="total">${t.a+t.c}</td><td class="total">${t.b+t.d}</td><td class="total">${t.a+t.b+t.c+t.d}</td></tr>
+  </table>`;
+}
+
+function renderPanel(){
+  const id = state.activeCase;
+  const c = CASES[id];
+  const s = state[id];
+  const stepDef = c.steps[s.step];
+  const panel = document.getElementById('panel');
+
+  let html = `<div class="case-head">
+    <div><h2>${c.code} · ${c.title}</h2><div class="reg">${c.reg}</div></div>
+    <div class="progress">${c.steps.map((_,i)=>{
+      let cls = 'dot';
+      if(i < s.step) cls += ' filled'; else if(i === s.step) cls += ' current';
+      return `<div class="${cls}"></div>`;
+    }).join('')}</div>
+  </div>`;
+
+  html += `<div class="step-label">${stepDef.label}</div>`;
+
+  if(stepDef.type === 'brief'){
+    html += `<div class="narrative">${stepDef.narrative}</div>`;
+    html += `<div class="narrative" style="font-size:13.5px;color:var(--slate);margin-bottom:10px;">${stepDef.tableNote}</div>`;
+    html += renderTableHTML(c);
+    html += `<div class="btn-row"><button class="primary" onclick="advance()">Start the calculation</button></div>`;
+  }
+
+  else if(stepDef.type === 'calc'){
+    html += renderTableHTML(c);
+    html += `<div class="formula-box">${stepDef.formula}</div>`;
+    html += `<div class="narrative">${stepDef.prompt}</div>`;
+    const t = c.table;
+    const correctVal = stepDef.compute(t.a,t.b,t.c,t.d);
+    html += `<div class="steps-reveal">${stepDef.steps(t.a,t.b,t.c,t.d).replace(/\n/g,'<br>')}</div>`;
+    html += `<div class="feedback info">Your epidemiologist's report lists the result as <strong>${correctVal.toFixed(2)}</strong>. The math isn't the hard part of this job — deciding what to do with that number is.</div>`;
+    html += `<div class="btn-row"><button class="primary" onclick="advance()">Continue to the decision</button></div>`;
+  }
+
+  else if(stepDef.type === 'mcq'){
+    const answerKey = 'mcq'+s.step;
+    const answered = s.answers[answerKey];
+    html += `<div class="question">${stepDef.question}</div><div class="options">`;
+    stepDef.options.forEach((opt,i)=>{
+      let cls = 'opt';
+      if(answered !== undefined){
+        cls += ' locked';
+        if(i === answered && opt.correct) cls += ' selected-correct';
+        else if(i === answered && !opt.correct) cls += ' selected-wrong';
+        else if(opt.correct) cls += ' selected-correct';
+      }
+      html += `<div class="${cls}" ${answered===undefined ? `onclick="answerMcq(${s.step},${i})"` : ''}>
+        <span class="opt-letter">${String.fromCharCode(65+i)}.</span>${opt.text}
+      </div>`;
+    });
+    html += `</div>`;
+    if(answered !== undefined){
+      const opt = stepDef.options[answered];
+      html += `<div class="feedback ${opt.correct?'good':'bad'}">${opt.feedback}</div>`;
+      if(!opt.correct){
+        html += `<div class="btn-row"><button class="ghost" onclick="retryMcq(${s.step})">Reconsider</button></div>`;
+      } else {
+        html += `<div class="btn-row"><button class="primary" onclick="advance()">Continue</button></div>`;
+      }
+    }
+  }
+
+  else if(stepDef.type === 'multiselect'){
+    const answerKey = 'ms'+s.step;
+    const submitted = s.answers[answerKey];
+    const selection = s.answers['sel'+s.step] || [];
+    html += `<div class="question">${stepDef.question}</div>`;
+    stepDef.options.forEach((opt,i)=>{
+      const checked = selection.includes(i);
+      let cls = 'checkbox-opt';
+      if(submitted){
+        if(checked && opt.correct) cls += ' fb-correct';
+        else if(!checked && opt.correct) cls += ' fb-missed';
+        else if(checked && !opt.correct) cls += ' fb-wrong';
+      }
+      html += `<label class="${cls}">
+        <input type="checkbox" ${checked?'checked':''} ${submitted?'disabled':''} onchange="toggleSel(${s.step},${i})">
+        <span>${opt.text}${submitted ? `<br><span style="font-size:12.5px;color:#5B6472;">${opt.feedback}</span>` : ''}</span>
+      </label>`;
+    });
+    if(!submitted){
+      html += `<div class="btn-row"><button class="primary" ${selection.length===0?'disabled':''} onclick="submitMs(${s.step})">Submit selections</button></div>`;
+    } else {
+      html += `<div class="btn-row"><button class="primary" onclick="advance()">Continue</button></div>`;
+    }
+  }
+
+  else if(stepDef.type === 'close'){
+    s.answers.closed = true;
+    html += `<div class="stamp">${stepDef.stampText}</div>`;
+    html += `<div class="summary-box"><h4>What this study turned on</h4><ul>${stepDef.summary.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+    const otherId = id==='a' ? 'b' : 'a';
+    if(!isCaseDone(otherId)){
+      html += `<div class="btn-row"><button class="primary" onclick="switchTo('${otherId}')">Open ${CASES[otherId].code}</button></div>`;
+    } else {
+      html += `<div class="btn-row"><button class="primary" onclick="showSynth()">View odds ratio vs. relative risk summary</button></div>`;
+    }
+  }
+
+  panel.innerHTML = html;
+}
+
+function checkCalc(stepIdx){
+  const val = document.getElementById('calcInput').value;
+  const s = state[state.activeCase];
+  s.answers.calcInput = val;
+  s.answers.calcChecked = true;
+  renderAll();
+}
+function answerMcq(stepIdx,i){ state[state.activeCase].answers['mcq'+stepIdx] = i; renderAll(); }
+function retryMcq(stepIdx){ delete state[state.activeCase].answers['mcq'+stepIdx]; renderAll(); }
+function toggleSel(stepIdx,i){
+  const s = state[state.activeCase];
+  const key = 'sel'+stepIdx;
+  if(!s.answers[key]) s.answers[key] = [];
+  const idx = s.answers[key].indexOf(i);
+  if(idx>-1) s.answers[key].splice(idx,1); else s.answers[key].push(i);
+  renderAll();
+}
+function submitMs(stepIdx){ state[state.activeCase].answers['ms'+stepIdx] = true; renderAll(); }
+function advance(){
+  const s = state[state.activeCase];
+  s.step = Math.min(s.step+1, CASES[state.activeCase].steps.length-1);
+  renderAll();
+}
+function switchTo(id){ state.activeCase = id; renderAll(); }
+function showSynth(){
+  document.getElementById('synth').style.display = 'block';
+  document.getElementById('synth').scrollIntoView({behavior:'smooth'});
+}
+function renderAll(){
+  renderTabs(); renderPanel();
+  if(isCaseDone('a') && isCaseDone('b')){ document.getElementById('synth').style.display = 'block'; }
+}
+renderAll();
+</script>
+</body>
+</html>
